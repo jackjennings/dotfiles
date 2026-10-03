@@ -18,8 +18,12 @@ Questions from the user are actually questions. Never make updates in response t
 
 Use direct, technical language. Avoid:
 - Hedging: "it's important to note", "generally speaking"
-- Buzzwords: "delve", "robust", "leverage", "in the realm of"
+- Buzzwords: "delve", "robust", "leverage", "in the realm of", "load-bearing"
 - Formulaic: "not only...but also", "from X to Y"
+
+This applies to code comments, commit messages, and docs you write — not just
+chat. To say something matters, name the consequence ("without this, the
+static build fails") instead of reaching for a metaphor.
 
 ## Editing dotfiles
 
