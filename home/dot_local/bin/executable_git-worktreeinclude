@@ -1,0 +1,50 @@
+#!/bin/bash
+# Copies gitignored files declared in .worktreeinclude from a source checkout
+# into the current worktree. One path per line; blank lines and `#` comments
+# are ignored. Missing manifest or missing entry is not an error.
+set -euo pipefail
+
+usage() {
+  echo "usage: git-worktreeinclude apply --from <source-checkout>" >&2
+  exit 2
+}
+
+[ "${1:-}" = "apply" ] || usage
+shift
+
+source_path=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --from)
+      source_path="${2:-}"
+      shift 2
+      ;;
+    *) usage ;;
+  esac
+done
+
+[ -n "$source_path" ] || usage
+[ -d "$source_path" ] || {
+  echo "git-worktreeinclude: not a directory: $source_path" >&2
+  exit 1
+}
+
+manifest="$source_path/.worktreeinclude"
+[ -f "$manifest" ] || exit 0
+
+while IFS= read -r entry || [ -n "$entry" ]; do
+  entry="${entry#"${entry%%[![:space:]]*}"}"
+  entry="${entry%"${entry##*[![:space:]]}"}"
+  [ -n "$entry" ] || continue
+  case "$entry" in \#*) continue ;; esac
+  case "$entry" in /* | *..*)
+    echo "git-worktreeinclude: refusing path: $entry" >&2
+    exit 1
+    ;;
+  esac
+
+  src="$source_path/$entry"
+  [ -e "$src" ] || continue
+  mkdir -p "$(dirname "./$entry")"
+  cp -R "$src" "./$entry"
+done < "$manifest"
