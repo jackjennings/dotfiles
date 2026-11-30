@@ -1,52 +1,22 @@
-tap "atlassian/acli", trusted: true
-tap "datadog-labs/pack", trusted: true
-tap "hellboxpy/hell", trusted: true
-tap "oven-sh/bun", trusted: true
+# CLIs live in the nix flake at ../nix, applied by
+# run_onchange_001_nix-darwin.sh.tmpl. What is left here is what nix cannot
+# install cleanly on macOS:
+#
+#   - casks: nixpkgs has no darwin derivation for most of these, and the ones
+#     it does have land in the nix store, where Spotlight, Dock pinning and the
+#     apps' own updaters do not find them
+#   - fonts: font-new-york is Apple-licensed and not redistributable
+#   - apfel: builds with `swift build` against the Xcode 26.4 SDK for Apple
+#     Intelligence, which nixpkgs' swift toolchain cannot target
 
-brew "agent-browser"
 {{- if ge (output "sw_vers" "-productVersion" | trim | splitList "." | first | atoi) 26 }}
 brew "apfel"
 {{- end }}
-brew "atlassian/acli/acli", trusted: true
 {{- if .features.asdf }}
+# nixpkgs has asdf-vm, but the flake cannot read chezmoi's feature flags, so a
+# conditional package stays on the brew side.
 brew "asdf"
 {{- end }}
-brew "bash"
-brew "chezmoi"
-brew "cloc"
-brew "coreutils"
-brew "croc"
-brew "curl"
-brew "datadog-labs/pack/pup"
-brew "deno"
-brew "devcontainer"
-brew "fontconfig"
-brew "fonttools"
-brew "fzf"
-brew "git"
-brew "git-absorb"
-brew "gnupg"
-brew "harlequin"
-brew "hellboxpy/hell/hell", trusted: true
-brew "imagemagick"
-brew "invoice"
-brew "jq"
-brew "kubectx"
-brew "kubernetes-cli"
-brew "ollama"
-brew "openssl@3"
-brew "pi-coding-agent"
-brew "oven-sh/bun/bun"
-brew "qemu"
-brew "shellcheck"
-brew "sqlite"
-brew "tree"
-brew "ttfautohint"
-brew "unisonlang"
-brew "woff2"
-brew "yq"
-brew "z"
-brew "zsh"
 
 cask "1password-cli"
 cask "1password"
@@ -77,8 +47,5 @@ cask "slack-cli"
 cask "spotify"
 
 # Editors
-brew "helix"
-brew "neovim"
-brew "vim"
 cask "visual-studio-code"
 cask "zed"

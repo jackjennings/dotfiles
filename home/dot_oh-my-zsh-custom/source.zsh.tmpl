@@ -1,5 +1,8 @@
 {{- if .features.asdf }}
 export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
 {{- end }}
-. /opt/homebrew/etc/profile.d/z.sh
+# z ships a shell script, not a binary, so it has to be sourced by path. The
+# nix store path changes on every rebuild; /run/current-system/sw does not.
+# Guarded so a shell still starts before the first nix-darwin activation.
+[ -r /run/current-system/sw/share/z/z.sh ] && . /run/current-system/sw/share/z/z.sh
 . <(fzf --zsh)

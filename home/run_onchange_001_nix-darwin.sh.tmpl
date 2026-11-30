@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+# Hashes every file under nix/ so this re-runs when the flake, the lockfile or
+# any hand-written derivation changes.
+# nix tree hash: {{ output "sh" "-c" (printf "find %s/nix -type f -exec shasum -a 256 {} + | sort | shasum -a 256 | cut -d' ' -f1" .chezmoi.workingTree) | trim }}
+
+FLAKE="{{ .chezmoi.workingTree }}/nix"
+HOST="$(scutil --get LocalHostName)"
+
+if ! command -v nix >/dev/null 2>&1; then
+  echo "nix not installed, skipping system packages. To install:" >&2
+  echo "  curl -sSf -L https://install.determinate.systems/nix | sh -s -- install" >&2
+  exit 0
+fi
+
+# darwin-rebuild is itself installed by the first activation, so the initial
+# run has to come from the flake.
+if command -v darwin-rebuild >/dev/null 2>&1; then
+  sudo darwin-rebuild switch --flake "$FLAKE#$HOST"
+else
+  sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake "$FLAKE#$HOST"
+fi
+
+# Keeps the store from growing without bound; the default is to retain every
+# generation forever.
+sudo nix-collect-garbage --delete-older-than 30d

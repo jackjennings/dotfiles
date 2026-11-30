@@ -42,7 +42,12 @@ Scripts are run in lexicographic order — `run_onchange_000_brew-bundle.sh.tmpl
 
 **`home/.chezmoiexternal.toml`** pulls external content (oh-my-zsh archive, Hammerspoon spoons, zsh-completions, agent-browser skill) on `chezmoi apply`. Externals are excluded from `chezmoi diff`.
 
-**Package management** flows through `Brewfile.tmpl` → `run_onchange_000_brew-bundle.sh.tmpl`. Editing `Brewfile.tmpl` and running `chezmoi apply` installs/removes packages via `brew bundle`.
+**Package management** is split in two:
+
+- **CLIs** come from the nix flake in `nix/` (outside `.chezmoiroot`, so `flake.lock` can be committed) → `run_onchange_001_nix-darwin.sh.tmpl`. Add a package to `nix/modules/packages.nix` and run `chezmoi apply`. Packages nixpkgs does not carry get a derivation in `nix/pkgs/` wired in through `nix/overlay.nix`; those are version-pinned by hand. See `nix/README.md`.
+- **Casks and GUI apps** stay in `Brewfile.tmpl` → `run_onchange_000_brew-bundle.sh.tmpl`, because nixpkgs lacks darwin derivations for most of them and store-installed `.app` bundles break Spotlight, Dock pinning and app self-updaters.
+
+No home-manager: chezmoi owns dotfiles, and home-manager would write the GPG and 1Password templates into the world-readable nix store.
 
 **Hammerspoon** config lives in `dot_hammerspoon/`. After applying changes, reload the running config:
 ```sh
