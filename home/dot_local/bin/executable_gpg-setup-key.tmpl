@@ -91,6 +91,12 @@ else
   echo "GPG key already exists, skipping." >&2
 fi
 
+# --- Trust own key ---
+
+# Mark the master key ultimately trusted so local signature checks report it
+# as valid rather than "not certified with a trusted signature".
+echo "$MASTER_KEY_FINGERPRINT:6:" | gpg --import-ownertrust 2>/dev/null
+
 # --- Ensure email is a UID on the master key ---
 
 if ! gpg --list-keys --with-colons "$MASTER_KEY_FINGERPRINT" 2>/dev/null \
