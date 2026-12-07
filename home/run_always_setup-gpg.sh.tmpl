@@ -2,13 +2,27 @@
 
 set -e
 
+# Skip instead of failing the whole apply when GPG can't be set up yet (e.g.
+# a fresh machine before 1Password is signed in). Commit signing config is
+# only written once keys are in place, so git keeps working unsigned.
+skip() {
+  echo "Skipping GPG setup: $1. Re-run 'chezmoi apply' to retry." >&2
+  exit 0
+}
+
+for cli in gpg op; do
+  command -v "$cli" > /dev/null 2>&1 || skip "$cli not installed"
+done
+
 # Full path: ~/.local/bin isn't on PATH during bootstrap.
 setup_key="{{ .chezmoi.homeDir }}/.local/bin/gpg-setup-key"
 
 {{ if hasKey . "work" -}}
-"$setup_key" "{{ .work.email }}" "{{ .work.username }}" > /dev/null
+"$setup_key" "{{ .work.email }}" "{{ .work.username }}" > /dev/null \
+  || skip "key setup failed for {{ .work.email }}"
 {{ end -}}
-"$setup_key" "{{ .github.email }}" "{{ .github.username }}" > /dev/null
+"$setup_key" "{{ .github.email }}" "{{ .github.username }}" > /dev/null \
+  || skip "key setup failed for {{ .github.email }}"
 
 mkdir -p ~/.config/git
 cat > ~/.config/git/gpg.gitconfig <<EOF
