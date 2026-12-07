@@ -10,5 +10,8 @@ BREWFILE
 brew cleanup
 
 # These CLIs are quarantined and need this attribute removed to launch
-/usr/bin/xattr -rd com.apple.quarantine $(which op)
-/usr/bin/xattr -rd com.apple.quarantine $(which slack)
+for cli in op slack; do
+  if path=$(command -v "$cli"); then
+    /usr/bin/xattr -rd com.apple.quarantine "$path"
+  fi
+done
