@@ -183,6 +183,23 @@ if [[ "$IS_REGISTERED" != "true" || -n "$MISSING_SUBKEY" ]]; then
   gpg --yes --output "$PUBLIC_KEY_FILE" --armor --export "$MASTER_KEY_FINGERPRINT"
 
   if [[ "$IS_REGISTERED" == "true" ]]; then
+    # Re-uploading replaces GitHub's copy, so merge in the registered public
+    # key first. Otherwise subkeys from other machines would be dropped.
+    printf "%s" "$GITHUB_KEYS" \
+      | jq -r --arg id "$KEY_ID" '.[] | select(.key_id | ascii_upcase == $id) | .raw_key // empty' \
+      | gpg --batch --import 2>/dev/null || true
+
+    LOCAL_SUBKEYS=$(gpg --list-keys --with-colons "$MASTER_KEY_FINGERPRINT" \
+      | awk -F: '$1 == "sub" { print $5 }')
+    for subkey in $REGISTERED_SUBKEYS; do
+      if ! echo "$LOCAL_SUBKEYS" | grep -qi "^${subkey}$"; then
+        echo "Error: registered subkey $subkey missing from local keyring; refusing to re-upload." >&2
+        exit 1
+      fi
+    done
+
+    gpg --yes --output "$PUBLIC_KEY_FILE" --armor --export "$MASTER_KEY_FINGERPRINT"
+
     echo "Re-uploading GPG key to GitHub to add subkey $MISSING_SUBKEY..." >&2
     ensure_gpg_scope admin:gpg_key
     gh gpg-key delete "$KEY_ID" --yes
