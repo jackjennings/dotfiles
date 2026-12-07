@@ -4,9 +4,15 @@
 # chezmoi hasn't written yet when this script runs (scripts and files apply
 # in target-name order, and "000_..." sorts before "Brewfile"). Inlining also
 # makes the script re-run whenever the rendered Brewfile changes.
-brew bundle --file=- <<'BREWFILE'
+#
+# A failed package doesn't stop the rest of chezmoi apply; it's reported here
+# so it can be fixed and retried with `brew bundle --file ~/Brewfile`.
+if ! brew bundle --file=- <<'BREWFILE'
 {{ includeTemplate "Brewfile.tmpl" . }}
 BREWFILE
+then
+  echo "Warning: brew bundle reported failures (see above)" >&2
+fi
 brew cleanup
 
 # These CLIs are quarantined and need this attribute removed to launch
