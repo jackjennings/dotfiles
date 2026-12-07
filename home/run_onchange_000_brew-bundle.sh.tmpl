@@ -1,8 +1,12 @@
 #!/bin/sh
 
-# Brewfile hash: {{ include "Brewfile.tmpl" | sha256sum }}
-# Features hash: {{ .features | toJson | sha256sum }}
-brew bundle --file "{{ .chezmoi.homeDir }}/Brewfile"
+# The rendered Brewfile is inlined rather than read from ~/Brewfile, which
+# chezmoi hasn't written yet when this script runs (scripts and files apply
+# in target-name order, and "000_..." sorts before "Brewfile"). Inlining also
+# makes the script re-run whenever the rendered Brewfile changes.
+brew bundle --file=- <<'BREWFILE'
+{{ includeTemplate "Brewfile.tmpl" . }}
+BREWFILE
 brew cleanup
 
 # These CLIs are quarantined and need this attribute removed to launch
