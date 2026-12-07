@@ -145,19 +145,50 @@ if [[ "$GITHUB_USERNAME" != "$CURRENT_GITHUB_USER" ]]; then
   gh auth switch --user "$GITHUB_USERNAME" >/dev/null 2>&1
 fi
 
-KEY_ID="${MASTER_KEY_FINGERPRINT: -16}"
-if ! gh api user/gpg_keys --jq ".[].key_id" 2>/dev/null | grep -qi "^${KEY_ID}$"; then
-  if [[ ! -f "$PUBLIC_KEY_FILE" ]]; then
-    mkdir -p $(dirname "$PUBLIC_KEY_FILE")
-    gpg --output "$PUBLIC_KEY_FILE" --armor --export "$MASTER_KEY_FINGERPRINT"
-  fi
-
-  echo "Adding GPG key to GitHub..." >&2
-
-  if [[ ! $(gh auth status --active | grep "write:gpg_key") ]]; then
+ensure_gpg_scope() {
+  if ! gh auth status --active | grep -q "$1"; then
     # This is required in order to get the "Press ENTER" functionality to work
     stty sane
-    gh auth refresh --hostname github.com --scopes read:gpg_key,write:gpg_key
+    gh auth refresh --hostname github.com --scopes "read:gpg_key,$1"
+  fi
+}
+
+KEY_ID="${MASTER_KEY_FINGERPRINT: -16}"
+
+# Fail loudly if GitHub can't be queried; treating an error as "not
+# registered" leads to a doomed `gh gpg-key add` of an existing key.
+if ! GITHUB_KEYS=$(gh api user/gpg_keys); then
+  echo "Error: could not list GPG keys on GitHub." >&2
+  exit 1
+fi
+
+REGISTERED_SUBKEYS=$(printf "%s" "$GITHUB_KEYS" \
+  | jq -r --arg id "$KEY_ID" '.[] | select(.key_id | ascii_upcase == $id) | .subkeys[].key_id')
+IS_REGISTERED=$(printf "%s" "$GITHUB_KEYS" \
+  | jq -r --arg id "$KEY_ID" 'any(.[]; .key_id | ascii_upcase == $id)')
+
+# Signing subkeys whose secret is on this machine. GitHub stores the public key
+# as uploaded, so a subkey added after registration won't verify until re-uploaded.
+MISSING_SUBKEY=""
+for subkey in $(gpg --list-secret-keys --with-colons "$MASTER_KEY_FINGERPRINT" \
+    | awk -F: '$1 == "ssb" && $12 ~ /s/ && $15 != "#" { print $5 }'); do
+  if ! echo "$REGISTERED_SUBKEYS" | grep -qi "^${subkey}$"; then
+    MISSING_SUBKEY="$subkey"
+  fi
+done
+
+if [[ "$IS_REGISTERED" != "true" || -n "$MISSING_SUBKEY" ]]; then
+  # Always export fresh so the upload includes every current subkey and UID
+  mkdir -p $(dirname "$PUBLIC_KEY_FILE")
+  gpg --yes --output "$PUBLIC_KEY_FILE" --armor --export "$MASTER_KEY_FINGERPRINT"
+
+  if [[ "$IS_REGISTERED" == "true" ]]; then
+    echo "Re-uploading GPG key to GitHub to add subkey $MISSING_SUBKEY..." >&2
+    ensure_gpg_scope admin:gpg_key
+    gh gpg-key delete "$KEY_ID" --yes
+  else
+    echo "Adding GPG key to GitHub..." >&2
+    ensure_gpg_scope write:gpg_key
   fi
 
   gh gpg-key add "$PUBLIC_KEY_FILE"
