@@ -17,4 +17,5 @@ gh auth login \
   --git-protocol ssh \
   --hostname github.com
 
-chezmoi init --apply https://github.com/jackjennings/dotfiles.git
+# DOTFILES_REPO can point at a local checkout to test unpushed changes.
+chezmoi init --apply "${DOTFILES_REPO:-https://github.com/jackjennings/dotfiles.git}"
