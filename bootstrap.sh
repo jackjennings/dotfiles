@@ -18,9 +18,11 @@ if [ ! -f ~/.ssh/id_ed25519 ]; then
   ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
 fi
 
-gh auth login \
-  --git-protocol ssh \
-  --hostname github.com
+if ! gh auth status --hostname github.com > /dev/null 2>&1; then
+  gh auth login \
+    --git-protocol ssh \
+    --hostname github.com
+fi
 
 # DOTFILES_REPO can point at a local checkout to test unpushed changes.
 chezmoi init --apply "${DOTFILES_REPO:-https://github.com/jackjennings/dotfiles.git}"
