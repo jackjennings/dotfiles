@@ -1,0 +1,41 @@
+name: chezmoi dry run
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  dry-run:
+    # macOS because Brewfile.tmpl calls sw_vers at render time.
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        work: [false, true]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install chezmoi
+        run: brew install chezmoi
+
+      # Renders every file and script template without writing files or
+      # running scripts. Externals are skipped to avoid network downloads.
+      - name: Dry-run apply
+        run: |
+          flags=(
+            --source "$GITHUB_WORKSPACE"
+            --config "$RUNNER_TEMP/chezmoi.toml"
+            --persistent-state "$RUNNER_TEMP/chezmoistate.boltdb"
+            --destination "$RUNNER_TEMP/home"
+            --no-tty
+          )
+          mkdir -p "$RUNNER_TEMP/home"
+
+          chezmoi init "${flags[@]}" \
+            --promptString "email=ci@example.com" \
+            --promptString "gpg email=ci@example.com" \
+            --promptString "Work GitHub username=ci" \
+            --promptString "Work email=ci@example.com" \
+            --promptBool "Is this a work computer=${{ matrix.work }}"
+
+          chezmoi apply "${flags[@]}" --dry-run --verbose --exclude externals
