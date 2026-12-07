@@ -13,8 +13,9 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 
 brew install chezmoi gh
 
-if [ ! -f ~/.ssh/id_rsa ]; then
-  ssh-keygen -f ~/.ssh/id_rsa
+if [ ! -f ~/.ssh/id_ed25519 ]; then
+  mkdir -p -m 700 ~/.ssh
+  ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
 fi
 
 gh auth login \
